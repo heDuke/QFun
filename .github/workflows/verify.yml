@@ -17,11 +17,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
       - name: Prepare SDK
         run: |
           SDK="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           "$SDK" 'platforms;android-37.0' 'ndk;30.0.16248370' 'cmake;3.31.6'
           cmake --version
+          df -h .
       - name: Compile and run unit tests
         run: bash gradlew -Pandroid.builder.sdkDownload=true --no-daemon --console=plain :app:compileDebugKotlin :app:testDebugUnitTest
       - name: Assemble isolated gallery without host native libraries
@@ -33,7 +35,10 @@ jobs:
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sdkmanager "system-images;android-35;google_apis;x86_64" emulator
           echo no | avdmanager create avd -n gallery -k "system-images;android-35;google_apis;x86_64" --force
-          sudo setfacl -m u:"$USER":rw /dev/kvm
+          if ! test -w /dev/kvm; then
+            sudo apt-get install -y acl
+            sudo setfacl -m u:"$USER":rw /dev/kvm
+          fi
           "$ANDROID_HOME/emulator/emulator" -avd gallery -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emulator.log 2>&1 &
           trap 'tail -40 emulator.log; adb logcat -d -b crash | tail -80' EXIT
           timeout 210 adb wait-for-device
@@ -46,7 +51,7 @@ jobs:
           for n in {1..9}; do
             adb shell am start -S -W -n me.yxp.qfun/.GalleryActivity --ei screen "$n"
             sleep 4
-            adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head
+            adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | grep GalleryActivity
             adb exec-out screencap -p > "screens/Android-0$n.png"
           done
       - uses: actions/upload-artifact@v4

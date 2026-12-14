@@ -118,7 +118,7 @@ fun SettingsScreen(
                 onQueryChange = onQueryChange,
                 isSearchActive = isSearchActive,
                 onSearchActiveChange = onSearchActiveChange,
-                showBackButton = true,
+                showBackButton = false,
                 onBackClick = handleBack,
                 themeMode = themeMode,
                 isDarkTheme = isDarkTheme,
