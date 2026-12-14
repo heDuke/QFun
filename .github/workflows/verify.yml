@@ -1,0 +1,24 @@
+name: QFun Compose verification
+on:
+  push:
+    branches: ['verify/liquid-glass']
+permissions:
+  contents: read
+jobs:
+  android:
+    if: github.repository == 'heDuke/QFun'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare SDK
+        run: |
+          sdkmanager 'platforms;android-37' 'ndk;30.0.16248370' 'cmake;3.31.6'
+      - name: Compile and run unit tests
+        run: bash gradlew --no-daemon --console=plain :app:compileDebugKotlin :app:testDebugUnitTest
