@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -27,7 +28,7 @@ class GalleryActivity : ComponentActivity() {
         setShowWhenLocked(true)
         setTurnScreenOn(true)
         val page = intent.getIntExtra("screen", 1)
-        window.decorView.postDelayed({ capture(page) }, 4500L)
+
         val categories = listOf("消息" to listOf("消息防撤回", "消息复读", "精确消息时间", "取消回复时自动 @"),
             "群聊" to listOf("群打卡", "屏蔽全体提醒", "简洁群管菜单"),
             "其他" to listOf("自动续火", "一键点赞", "移除表情回应")).map { (name, list) ->
@@ -43,6 +44,10 @@ class GalleryActivity : ComponentActivity() {
                 if (it.hasUpdate) PluginInstallState.Update else PluginInstallState.Install)
         })
         setContent {
+            androidx.compose.runtime.LaunchedEffect(page) {
+                kotlinx.coroutines.delay(3000L)
+                capture(page)
+            }
             QFunTheme(false) {
                 val backdrop = rememberLayerBackdrop()
                 val route = remember {
@@ -51,7 +56,8 @@ class GalleryActivity : ComponentActivity() {
                     }
                 }
                 Box(Modifier.fillMaxSize().background(QFunTheme.colors.background).navigationBarsPadding()) {
-                    Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
+                    Box(Modifier.fillMaxSize().layerBackdrop(backdrop)
+                            .background(QFunTheme.colors.background).padding(bottom = 80.dp).clipToBounds()) {
                         when (page) {
                             1 -> HostOverview(categories, 2, { _, _ -> }, {}, null, {}, {}, {})
                             2 -> SettingsScreen(

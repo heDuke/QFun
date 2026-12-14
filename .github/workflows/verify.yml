@@ -68,7 +68,7 @@ jobs:
           mkdir screens
           for n in {1..9}; do
             adb shell am start -S -W -n me.yxp.qfun/.GalleryActivity --ei screen "$n"
-            for try in {1..15}; do
+            for try in {1..25}; do
               sleep 1
               if adb shell run-as me.yxp.qfun test -f "files/page$n.png"; then break; fi
             done
@@ -81,14 +81,15 @@ jobs:
           from pathlib import Path
           from PIL import Image
           import base64,io
-          canvas=Image.new("RGB",(3*240,3*520),"#dddddd")
+          canvas=Image.new("RGB",(3*360,3*644),"#d8d8da")
           for idx,p in enumerate(sorted(Path("screens").glob("Android-*.png"))):
               im=Image.open(p).convert("RGB")
               print(p,im.size,im.getextrema())
-              im.thumbnail((236,516))
-              canvas.paste(im,((idx%3)*240,(idx//3)*520))
+              im.thumbnail((356,640))
+              canvas.paste(im,((idx%3)*360+2,(idx//3)*644+5))
           buf=io.BytesIO()
-          canvas.save(buf, format="JPEG",quality=80)
+          canvas.save(buf, format="JPEG",quality=87)
+          Path('screens/Overview.jpg').write_bytes(buf.getvalue())
           b=base64.b64encode(buf.getvalue()).decode()
           for i in range(0,len(b),2000): print("CONTACTSHEET",b[i:i+2000])
           PY
