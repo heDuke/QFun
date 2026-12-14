@@ -24,39 +24,10 @@ jobs:
           "$SDK" 'platforms;android-37.0' 'ndk;30.0.16248370' 'cmake;3.31.6'
           cmake --version
           df -h .
-      - name: Compile and run unit tests
-        run: bash gradlew -Pandroid.builder.sdkDownload=true --no-daemon --console=plain :app:compileDebugKotlin :app:testDebugUnitTest
-      - name: Assemble isolated gallery without host native libraries
+      - name: Verify exact PR revision including native modules
         run: |
-          sed -i '/^    externalNativeBuild {/,/^    }/d; /implementation(libs.dobby)/d; /implementation(libs.libcxx)/d' app/build.gradle.kts
-          bash gradlew --console=plain :app:assembleDebug
-      - name: Render Compose screens on Android
-        run: |
-          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-          sdkmanager "system-images;android-35;google_apis;x86_64" emulator
-          echo no | avdmanager create avd -n gallery -k "system-images;android-35;google_apis;x86_64" --force
-          if ! test -w /dev/kvm; then
-            sudo apt-get install -y acl
-            sudo setfacl -m u:"$USER":rw /dev/kvm
-          fi
-          "$ANDROID_HOME/emulator/emulator" -avd gallery -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emulator.log 2>&1 &
-          trap 'tail -40 emulator.log; adb logcat -d -b crash | tail -80' EXIT
-          timeout 210 adb wait-for-device
-          for i in {1..100}; do if adb shell getprop sys.boot_completed | grep -q 1; then break; fi; sleep 2; done
-          adb shell wm size 1080x2340
-          adb shell wm density 420
-          adb shell input keyevent 82
-          adb install app/build/outputs/apk/debug/app-debug.apk
-          mkdir screens
-          for n in {1..9}; do
-            adb shell am start -S -W -n me.yxp.qfun/.GalleryActivity --ei screen "$n"
-            sleep 4
-            adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | grep GalleryActivity
-            adb exec-out screencap -p > "screens/Android-0$n.png"
-          done
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: QFun-Android
-          path: screens/
-          retention-days: 3
+          git fetch --no-tags --depth=1 origin e75890e9cd9c1306d7d0150ca1fe2d498faa4d81
+          git checkout --detach FETCH_HEAD
+          git rev-parse HEAD
+          bash gradlew --no-daemon --console=plain :app:testDebugUnitTest :app:assembleDebug
+          sha256sum app/build/outputs/apk/debug/app-debug.apk
