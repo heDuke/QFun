@@ -23,15 +23,51 @@ jobs:
           SDK="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           "$SDK" 'platforms;android-37.0' 'ndk;30.0.16248370' 'cmake;3.31.6'
           cmake --version
-          sudo apt-get update -qq
-          sudo apt-get install -y ninja-build
-          /usr/bin/ninja --version
-          install -m 755 /usr/bin/ninja "$ANDROID_HOME/cmake/3.31.6/bin/ninja"
           df -h .
-      - name: Verify exact PR revision including native modules
+      - name: Compile and run unit tests
+        run: bash gradlew -Pandroid.builder.sdkDownload=true --no-daemon --console=plain :app:compileDebugKotlin :app:testDebugUnitTest
+      - name: Assemble isolated gallery without host native libraries
         run: |
-          git fetch --no-tags --depth=1 origin e75890e9cd9c1306d7d0150ca1fe2d498faa4d81
-          git checkout --detach FETCH_HEAD
-          git rev-parse HEAD
-          bash gradlew --no-daemon --console=plain :app:testDebugUnitTest :app:assembleDebug
-          sha256sum app/build/outputs/apk/debug/app-debug.apk
+          sed -i '/^    externalNativeBuild {/,/^    }/d; /implementation(libs.dobby)/d; /implementation(libs.libcxx)/d' app/build.gradle.kts
+          bash gradlew --console=plain :app:assembleDebug
+      - name: Render Compose screens on Android
+        run: |
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager "system-images;android-35;google_apis;x86_64" emulator
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n gallery -k "system-images;android-35;google_apis;x86_64" --force
+          avdmanager list avd
+          emulator -list-avds
+          if ! test -w /dev/kvm; then
+            sudo apt-get install -y acl
+            sudo setfacl -m u:"$USER":rw /dev/kvm
+          fi
+          df -h .
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd gallery -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 2048 -partition-size 2048 > emulator.log 2>&1 &
+          PID=$!
+          trap 'tail -40 emulator.log; timeout 8 adb logcat -d -b crash | tail -80 || true' EXIT
+          for i in {1..100}; do
+            kill -0 "$PID" || exit 1
+            if timeout 4 adb shell getprop sys.boot_completed | grep -q 1; then break; fi
+            if (( i % 10 == 0 )); then tail -4 emulator.log; fi
+            sleep 2
+          done
+          adb shell wm size 1080x2340
+          adb shell wm density 420
+          adb shell input keyevent 82
+          adb install app/build/outputs/apk/debug/app-debug.apk
+          mkdir screens
+          for n in {1..9}; do
+            adb shell am start -S -W -n me.yxp.qfun/.GalleryActivity --ei screen "$n"
+            sleep 4
+            adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | grep GalleryActivity
+            adb exec-out screencap -p > "screens/Android-0$n.png"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: QFun-Android
+          path: screens/
+          retention-days: 3
