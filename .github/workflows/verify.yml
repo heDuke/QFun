@@ -19,6 +19,9 @@ jobs:
           java-version: '21'
       - name: Prepare SDK
         run: |
-          sdkmanager 'platforms;android-37' 'ndk;30.0.16248370' 'cmake;3.31.6'
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$SDK" --list | grep -E 'cmake;3.3|ndk;30|platforms;android-37' || true
+          "$SDK" 'platforms;android-37' 'ndk;30.0.16248370'
+          cmake --version
       - name: Compile and run unit tests
-        run: bash gradlew --no-daemon --console=plain :app:compileDebugKotlin :app:testDebugUnitTest
+        run: bash gradlew -Pandroid.builder.sdkDownload=true --no-daemon --console=plain :app:compileDebugKotlin :app:testDebugUnitTest
