@@ -23,6 +23,10 @@ class GalleryActivity : ComponentActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         enableEdgeToEdge()
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        setShowWhenLocked(true)
+        setTurnScreenOn(true)
+        window.decorView.postDelayed({ capture(page) }, 4500L)
         val page = intent.getIntExtra("screen", 1)
         val categories = listOf("消息" to listOf("消息防撤回", "消息复读", "精确消息时间", "取消回复时自动 @"),
             "群聊" to listOf("群打卡", "屏蔽全体提醒", "简洁群管菜单"),
@@ -121,5 +125,21 @@ class GalleryActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun capture(page: Int) {
+        val view = window.decorView
+        if (view.width == 0 || view.height == 0) {
+            view.postDelayed({ capture(page) }, 700L)
+            return
+        }
+        val bitmap = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
+        android.view.PixelCopy.request(window, bitmap, { result ->
+            if (result == android.view.PixelCopy.SUCCESS) {
+                val tmp = java.io.File(filesDir, "preview.tmp")
+                tmp.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                tmp.renameTo(java.io.File(filesDir, "page$page.png"))
+            } else view.postDelayed({ capture(page) }, 700L)
+        }, android.os.Handler(mainLooper))
     }
 }
