@@ -91,6 +91,7 @@ data class OnlinePluginData(
 )
 
 internal class ScriptRoute {
+    var fromHome = false
     var page by mutableStateOf("local")
         private set
     var id by mutableStateOf<String?>(null)
@@ -154,6 +155,11 @@ internal fun PluginScreen(
             isSearchActive && route.page in listOf("online", "local") -> {
                 onQueryChange("")
                 onSearchActiveChange(false)
+            }
+            route.fromHome -> {
+                route.fromHome = false
+                route.open("local")
+                onBackClick()
             }
             route.page != "local" -> route.back()
             else -> onBackClick()
