@@ -23,6 +23,10 @@ jobs:
           SDK="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           "$SDK" 'platforms;android-37.0' 'ndk;30.0.16248370' 'cmake;3.31.6'
           cmake --version
+          sudo apt-get update -qq
+          sudo apt-get install -y ninja-build
+          /usr/bin/ninja --version
+          install -m 755 /usr/bin/ninja "$ANDROID_HOME/cmake/3.31.6/bin/ninja"
           df -h .
       - name: Verify exact PR revision including native modules
         run: |
