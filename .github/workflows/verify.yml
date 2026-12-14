@@ -64,6 +64,7 @@ jobs:
           adb shell wm size
           adb shell dumpsys power | grep mWakefulness
           adb install app/build/outputs/apk/debug/app-debug.apk
+          python -m pip install --quiet pillow
           mkdir screens
           for n in {1..9}; do
             adb shell am start -S -W -n me.yxp.qfun/.GalleryActivity --ei screen "$n"
@@ -76,10 +77,25 @@ jobs:
             adb exec-out screencap -p > "screens/Display-0$n.png"
             ls -l screens/*-0$n.png
           done
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import base64,io
+          canvas=Image.new("RGB",(3*240,3*520),"#dddddd")
+          for idx,p in enumerate(sorted(Path("screens").glob("Android-*.png"))):
+              im=Image.open(p).convert("RGB")
+              print(p,im.size,im.getextrema())
+              im.thumbnail((236,516))
+              canvas.paste(im,((idx%3)*240,(idx//3)*520))
+          buf=io.BytesIO()
+          canvas.save(buf, format="JPEG",quality=80)
+          b=base64.b64encode(buf.getvalue()).decode()
+          for i in range(0,len(b),2000): print("CONTACTSHEET",b[i:i+2000])
+          PY
           test "$(find screens -name 'Android-*.png' -size +24k | wc -l)" -eq 9
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: QFun-Android
           path: screens/
-          retention-days: 3
+          retention-days: 30

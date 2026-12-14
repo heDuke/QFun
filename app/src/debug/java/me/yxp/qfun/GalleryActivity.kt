@@ -26,8 +26,8 @@ class GalleryActivity : ComponentActivity() {
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setShowWhenLocked(true)
         setTurnScreenOn(true)
-        window.decorView.postDelayed({ capture(page) }, 4500L)
         val page = intent.getIntExtra("screen", 1)
+        window.decorView.postDelayed({ capture(page) }, 4500L)
         val categories = listOf("消息" to listOf("消息防撤回", "消息复读", "精确消息时间", "取消回复时自动 @"),
             "群聊" to listOf("群打卡", "屏蔽全体提醒", "简洁群管菜单"),
             "其他" to listOf("自动续火", "一键点赞", "移除表情回应")).map { (name, list) ->
