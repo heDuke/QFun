@@ -38,3 +38,21 @@ jobs:
           git rev-parse HEAD
           bash gradlew --no-daemon --console=plain :app:testDebugUnitTest :app:assembleDebug
           sha256sum app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Verify signature and package
+        run: |
+          mkdir distribution
+          APK=distribution/QFun-LiquidGlass-5cbd421-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk "$APK"
+          BT="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$BT/apksigner" verify --verbose --print-certs "$APK"
+          "$BT/aapt" dump badging "$APK" | grep -E '^(package:|sdkVersion:|targetSdkVersion:|native-code:|application-debuggable)'
+          cd distribution
+          sha256sum *.apk | tee SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QFun-LiquidGlass-5cbd421-debug
+          path: distribution/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
